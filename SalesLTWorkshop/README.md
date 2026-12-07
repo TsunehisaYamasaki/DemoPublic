@@ -12,43 +12,6 @@ BACPAC は AdventureWorksLT の SalesLT サンプルをもとに、ミラーリ�
 - `main` は更新される可能性があります。Workshop の配布版を固定する場合は、URL の `main` を当該コミットの完全な SHA に置き換えてください。
 - ファイル名と `SalesLT` スキーマ／テーブル名は共通のまま使用します。
 
-### Windows PowerShell
-
-ダウンロード先のディレクトリで実行します。同名ファイルがある場合は上書きせず停止します。
-
-```powershell
-$ErrorActionPreference = 'Stop'
-$file = Join-Path (Get-Location) 'SalesLT_20261206.bacpac'
-if (Test-Path -LiteralPath $file) {
-    throw "同名ファイルが存在します。別の保存先を選んでください: $file"
-}
-Invoke-WebRequest `
-    -Uri 'https://raw.githubusercontent.com/TsunehisaYamasaki/DemoPublic/main/SalesLTWorkshop/SalesLT_20261206.bacpac' `
-    -OutFile $file
-$expected = '67736A52F718007953182B6961E12D9FD157D4613E9F9F5E1A1B87F2644BBA81'
-if ((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ne $expected) {
-    throw 'SHA256 が一致しません。インポートを中止してください。'
-}
-Write-Output "ダウンロードと SHA256 確認が完了しました: $file"
-```
-
-### Bash / Azure Cloud Shell
-
-一時ディレクトリに取得します。この手順はダウンロードだけで、DB の作成・インポートは行いません。
-
-```bash
-set -euo pipefail
-workdir="$(mktemp -d)"
-bacpac="$workdir/SalesLT_20261206.bacpac"
-curl --fail --location --retry 3 \
-  "https://raw.githubusercontent.com/TsunehisaYamasaki/DemoPublic/main/SalesLTWorkshop/SalesLT_20261206.bacpac" \
-  --output "$bacpac"
-printf '%s  %s\n' \
-  '67736a52f718007953182b6961e12d9fd157d4613e9f9f5e1a1b87f2644bba81' \
-  "$bacpac" | sha256sum --check -
-printf '保存先: %s\n' "$bacpac"
-```
-
 ## 2. 最も簡単なインポート：SSMS ウィザード
 
 1. SQL Server Management Studio（SSMS）で、承認済みの接続経路から**自分の Azure SQL 論理サーバー**へ接続します。
