@@ -55,7 +55,7 @@ printf '保存先: %s\n' "$bacpac"
 2. 「データベース」を右クリック →「データ層アプリケーションのインポート」。
 3. 「ローカルディスクからインポート」でダウンロードした BACPAC を指定します。
 4. 新しい DB 名（例 `ty01_sqldb_saleslt`）と、承認されたサービス階層・サイズを指定して実行します。
-5. 「4. 内容と確認 SQL」で SalesLT の10表・件数を確認します。
+5. 「3. 内容と確認 SQL」で SalesLT の10表・件数を確認します。
 
 この方法では、空の DB を先に作る必要はありません。既存の業務 DB を取り込み先にしないでください。
 DB の作成権限・認証・ネットワーク到達性が必要で、Azure の費用が発生します。
@@ -214,50 +214,14 @@ printf 'インポートが正常終了しました。次に件数を確認して
 Azure CLI または SqlPackage が失敗した場合はエラー終了し、正常終了のメッセージは表示しません。
 トークン期限切れの場合は状態を確認し、再取得が必要です。
 
-正常終了後、自分の DB に接続し、「4. 内容と確認 SQL」で10表・計4,276行を照合します。
+正常終了後、自分の DB に接続し、「3. 内容と確認 SQL」で10表・計4,276行を照合します。
 インポート途中で失敗した DB にそのまま再実行せず、管理者と状態を確認して新しい空 DB を準備してください。
 **後続の Fabric 接続の DB 名には、手順1で `database` に設定した取り込み先の既存 DB 名を指定します。**
 Fabric のミラー項目名は、利用する環境の命名規則に従って別途指定します。
 
 この代替手順はコマンドの構文・エラー分岐を検証した手順であり、実際の Cloud Shell からのインポート試験は未実施です。
 
-## 3. Lakehouse／OneLake カタログ演習用 CSV
-
-**[SalesLT_Product_Catalog_Exercise.csv をダウンロード](https://raw.githubusercontent.com/TsunehisaYamasaki/DemoPublic/main/SalesLTWorkshop/SalesLT_Product_Catalog_Exercise.csv)**
-
-リンク先で CSV がブラウザーに表示される場合は、ページを保存して `.csv` ファイルとして取得します。HTML の GitHub 閲覧ページを保存しないでください。
-
-| 項目 | 内容 |
-|---|---|
-| 用途 | Fabric Lakehouse の Delta 表作成と OneLake カタログ操作 |
-| 元データ | AdventureWorksLT の `SalesLT.Product` から抽出した補助サンプル |
-| データ行数／列数 | **295行・6列**（別途ヘッダー1行） |
-| 列名 | `ProductID`, `Name`, `ProductNumber`, `StandardCost`, `ListPrice`, `ProductCategoryID` |
-| ファイル形式 | UTF-8（BOMなし）、カンマ区切り、ヘッダーあり、二重引用符でフィールドを囲む CSV |
-| ファイルサイズ | 20,663 バイト |
-| SHA256 | `ed7a5bcc7db9087e932504e74f9952f4a325bf676227aee3bc5fc1cda24c758d` |
-
-[SHA256SUMS](./SHA256SUMS) にもチェックサムを掲載しています。`main` を当該コミットの完全な SHA に置き換えると、CSV の配布版も固定できます。
-
-**Fabric への取り込み**
-
-1. 自分のワークスペースの Lakehouse を開きます。新規作成する場合、Workshop の命名例は `P_01_lakehouse_saleslt`（P は個人識別子）です。
-2. `Files` → アップロード → ファイルから、取得した `SalesLT_Product_Catalog_Exercise.csv` をアップロードします。共通ファイル名は変更不要です。
-3. アップロードした CSV の「…」→「テーブルに読み込む」→「新しいテーブル」を選択します。
-4. スキーマ有効の Lakehouse でスキーマ `dbo`、テーブル `product_catalog` を指定します。ヘッダーあり・カンマ区切りを確認し、読み込みを実行します。
-5. `Tables` → `dbo` → `product_catalog` で **6列・295行** を確認します。CSV の型推論は元の Azure SQL の型と同じとは限らないため、推論された列型も確認します。
-6. 同じ Lakehouse の SQL 分析エンドポイントで、次の SQL を実行します。反映には時間がかかる場合があります。
-
-```sql
-SELECT COUNT_BIG(*) AS ProductCount
-FROM dbo.product_catalog;
-```
-
-期待値は **295** です。表作成後は OneLake カタログから自分の Lakehouse を検索し、説明・昇格などの演習に利用できます。
-
-> この CSV は、SQL の接続準備待ちでもカタログ操作を学べる別ルートの補助データです。BACPAC の代替ではなく、CSV の読み込み成功を Azure SQL へのインポート／Fabric ミラーリングの成功とは扱いません。`ListPrice` は定価であり実売上ではありません。
-
-## 4. 内容と確認 SQL
+## 3. 内容と確認 SQL
 
 データは次の10表・計4,276行です。DB 全体のスキーマ定義も含み、`dbo.BuildVersion`・`dbo.ErrorLog` は定義のみでデータを含みません。
 主キー・外部キー・インデックス・既定値・シーケンス・依存ビュー／関数／プロシージャ等も含まれます。
@@ -292,6 +256,42 @@ UNION ALL SELECT 'SalesOrderDetail', COUNT_BIG(*) FROM SalesLT.SalesOrderDetail
 UNION ALL SELECT 'SalesOrderHeader', COUNT_BIG(*) FROM SalesLT.SalesOrderHeader
 ORDER BY TableName;
 ```
+
+## 4. Lakehouse／OneLake カタログ演習用 CSV
+
+**[SalesLT_Product_Catalog_Exercise.csv をダウンロード](https://raw.githubusercontent.com/TsunehisaYamasaki/DemoPublic/main/SalesLTWorkshop/SalesLT_Product_Catalog_Exercise.csv)**
+
+リンク先で CSV がブラウザーに表示される場合は、ページを保存して `.csv` ファイルとして取得します。HTML の GitHub 閲覧ページを保存しないでください。
+
+| 項目 | 内容 |
+|---|---|
+| 用途 | Fabric Lakehouse の Delta 表作成と OneLake カタログ操作 |
+| 元データ | AdventureWorksLT の `SalesLT.Product` から抽出した補助サンプル |
+| データ行数／列数 | **295行・6列**（別途ヘッダー1行） |
+| 列名 | `ProductID`, `Name`, `ProductNumber`, `StandardCost`, `ListPrice`, `ProductCategoryID` |
+| ファイル形式 | UTF-8（BOMなし）、カンマ区切り、ヘッダーあり、二重引用符でフィールドを囲む CSV |
+| ファイルサイズ | 20,663 バイト |
+| SHA256 | `ed7a5bcc7db9087e932504e74f9952f4a325bf676227aee3bc5fc1cda24c758d` |
+
+[SHA256SUMS](./SHA256SUMS) にもチェックサムを掲載しています。`main` を当該コミットの完全な SHA に置き換えると、CSV の配布版も固定できます。
+
+**Fabric への取り込み**
+
+1. 自分のワークスペースの Lakehouse を開きます。新規作成する場合、Workshop の命名例は `P_01_lakehouse_saleslt`（P は個人識別子）です。
+2. `Files` → アップロード → ファイルから、取得した `SalesLT_Product_Catalog_Exercise.csv` をアップロードします。共通ファイル名は変更不要です。
+3. アップロードした CSV の「…」→「テーブルに読み込む」→「新しいテーブル」を選択します。
+4. スキーマ有効の Lakehouse でスキーマ `dbo`、テーブル `product_catalog` を指定します。ヘッダーあり・カンマ区切りを確認し、読み込みを実行します。
+5. `Tables` → `dbo` → `product_catalog` で **6列・295行** を確認します。CSV の型推論は元の Azure SQL の型と同じとは限らないため、推論された列型も確認します。
+6. 同じ Lakehouse の SQL 分析エンドポイントで、次の SQL を実行します。反映には時間がかかる場合があります。
+
+```sql
+SELECT COUNT_BIG(*) AS ProductCount
+FROM dbo.product_catalog;
+```
+
+期待値は **295** です。表作成後は OneLake カタログから自分の Lakehouse を検索し、説明・昇格などの演習に利用できます。
+
+> この CSV は、SQL の接続準備待ちでもカタログ操作を学べる別ルートの補助データです。BACPAC の代替ではなく、CSV の読み込み成功を Azure SQL へのインポート／Fabric ミラーリングの成功とは扱いません。`ListPrice` は定価であり実売上ではありません。
 
 ## 注意事項
 
