@@ -86,11 +86,11 @@ SSMS を利用できない場合の代替です。[参照元の Cloud Shell 手�
 
 **前提と注意**
 
-- Azure ポータルの Cloud Shell を **Bash** で開き、以下の1〜5を**同じセッション**で順番に実行します。エラーが出たら次へ進まないでください。
-- Azure の DB 作成権限と、SQL の Entra 管理者などインポートに必要な SQL 権限が必要です。Azure の IAM ロールだけでは SQL 内の権限は付きません。
+- Azure ポータルの Cloud Shell を **Bash** で開き、以下の1〜4を**同じセッション**で順番に実行します。エラーが出たら次へ進まないでください。
+- Azure CLI で対象リソースを確認する読み取り権限と、SQL の Entra 管理者など既存 DB へのインポートに必要な SQL 権限が必要です。Azure の IAM ロールだけでは SQL 内の権限は付きません。
 - Cloud Shell から SQL サーバーへの名前解決・TCP 1433 の到達性が必要です。通常の Cloud Shell が private endpoint に到達できるとは限りません。公開接続が禁止されている場合は、管理者と承認済みの VNet 接続 Cloud Shell 等を準備します。ポリシー解除・証明書検証の無効化は行いません。
-- 既存の Azure SQL 論理サーバーと、そのリソースグループを使用します。サーバー自体を新規作成する手順ではありません。
-- 本例は**未使用名の新しい空 DB** を Standard S3（100 DTU）／最大10 GBで作成します。既存 DB への追加・マージではありません。**有料リソースを追加する操作**のため、先に所属組織の承認と見積を確認してください。サービス階層・最大サイズは利用要件に合わせて見直します。
+- 既存の Azure SQL 論理サーバーと、**作成済みの空 DB** を使用します。サーバー・DB の新規作成やサービス階層変更は行いません。既存リソースの課金は継続します。
+- 取り込み先には、テーブル・ビュー・ストアドプロシージャ・ユーザー定義型などのユーザー定義オブジェクトが存在しないことが必要です。AdventureWorks サンプル付き DB や業務 DB への追加・マージには使えません。
 
 #### 1. 自分の接続先を設定する
 
@@ -101,14 +101,14 @@ SSMS を利用できない場合の代替です。[参照元の Cloud Shell 手�
 | サブスクリプション ID | 対象の Azure サブスクリプション ID |
 | リソースグループ名 | SQL 論理サーバーが所属する既存リソースグループ |
 | SQL サーバー名 | 既存の論理サーバーの短い名前（`.database.windows.net` は付けない） |
-| 新しい DB 名 | そのサーバーで未使用の名前。既存の業務 DB 名は指定しない |
+| 既存の空 DB 名 | 作成済みで、ユーザー定義オブジェクトのない取り込み先 DB |
 
 ```bash
 set -euo pipefail
 read -r -p "サブスクリプション ID: " subscriptionId
 read -r -p "既存リソースグループ名: " resourceGroup
 read -r -p "既存 SQL サーバー名（短い名前）: " server
-read -r -p "新しく作成する未使用の DB 名: " database
+read -r -p "取り込み先の既存の空 DB 名: " database
 for variable in subscriptionId resourceGroup server database; do
   if [ -z "${!variable}" ]; then
     printf '入力が空です: %s\n' "$variable" >&2
@@ -122,10 +122,27 @@ az sql server show \
   --resource-group "$resourceGroup" --name "$server" \
   --query "{server:name,administrator:administratorLogin,publicAccess:publicNetworkAccess}" \
   --output json
+az sql db show \
+  --resource-group "$resourceGroup" --server "$server" --name "$database" \
+  --query "{database:name,status:status,serviceObjective:currentServiceObjectiveName}" \
+  --output json
 ```
 
 表示されたテナント・アカウント・サーバーが自分の対象であることと、SQL の Entra 管理者設定をポータルで確認します。
 上の `administratorLogin` は SQL 認証の管理者欄であり、Entra 管理者を表示するものではありません。
+`az sql db show` は指定した DB の存在・状態の確認であり、空であることの確認ではありません。
+
+**インポート前に**、ポータルのクエリエディターや SSMS で取り込み先の既存 DB に接続し、DB 全体のメタデータを参照できる権限で以下を実行します。両方が0であることを確認し、ユーザー定義オブジェクトがある場合は停止してください。既存オブジェクトの削除はこの手順では行いません。
+
+```sql
+SELECT COUNT_BIG(*) AS UserObjectCount
+FROM sys.objects
+WHERE is_ms_shipped = 0;
+
+SELECT COUNT_BIG(*) AS UserDefinedTypeCount
+FROM sys.types
+WHERE is_user_defined = 1;
+```
 
 #### 2. BACPAC を取得して検証する
 
@@ -161,34 +178,9 @@ fi
 "$sqlpackageBin" /Version
 ```
 
-起動エラーや依存ライブラリ不足の場合は、[公式インストール手順](https://learn.microsoft.com/ja-jp/sql/tools/sqlpackage/sqlpackage-download)で対応 OS・依存関係を確認します。起動確認前に DB を作成しないでください。
+起動エラーや依存ライブラリ不足の場合は、[公式インストール手順](https://learn.microsoft.com/ja-jp/sql/tools/sqlpackage/sqlpackage-download)で対応 OS・依存関係を確認します。正常に起動できたら、指定済みの既存の空 DB へのインポートに進みます。
 
-#### 4. 未使用名を確認し、新しい空 DB を作成する
-
-DB 一覧の取得に失敗した場合、または同名 DB がある場合は停止します。既存の空 DB もこの例では再利用せず、`database` を別の未使用名へ変更してから実行します。
-複数人で同じ名前を同時に使用しないでください。
-
-```bash
-existingDatabases="$(az sql db list \
-  --resource-group "$resourceGroup" --server "$server" \
-  --query "[].name" --output tsv)"
-printf '既存 DB:\n%s\n' "$existingDatabases"
-if printf '%s\n' "$existingDatabases" | grep -Fxiq -- "$database"; then
-  printf '同名 DB が存在します。未使用名に変更してください: %s\n' "$database" >&2
-  exit 1
-fi
-az sql db create \
-  --resource-group "$resourceGroup" \
-  --server "$server" \
-  --name "$database" \
-  --edition Standard \
-  --service-objective S3 \
-  --max-size 10GB
-```
-
-この時点から SQL DB の費用が発生します。以後エラーで止まっても DB は残ります。再実行前に状態を確認し、無条件に作成・削除しないでください。
-
-#### 5. Entra トークンでインポートする
+#### 4. Entra トークンでインポートする
 
 トークンは SQL 用リソース `https://database.windows.net/` に対して取得します。
 トークンを表示・ファイル保存・共有せず、`set -x`（コマンド追跡）を使用しないでください。`/AccessToken` は実行中のプロセス引数になるため、自分の Cloud Shell セッションで実行し、プロセス一覧や診断ログも共有しません。
@@ -224,10 +216,10 @@ Azure CLI または SqlPackage が失敗した場合はエラー終了し、正�
 
 正常終了後、自分の DB に接続し、次節の SQL で10表・計4,276行を照合します。
 インポート途中で失敗した DB にそのまま再実行せず、管理者と状態を確認して新しい空 DB を準備してください。
-**後続の Fabric 接続の DB 名には、手順1で `database` に設定して実際に作成した名前を指定します。**
+**後続の Fabric 接続の DB 名には、手順1で `database` に設定した取り込み先の既存 DB 名を指定します。**
 Fabric のミラー項目名は、利用する環境の命名規則に従って別途指定します。
 
-この代替手順はコマンドの構文・エラー分岐を検証した手順であり、実際の Cloud Shell からの DB 作成・インポート試験は未実施です。
+この代替手順はコマンドの構文・エラー分岐を検証した手順であり、実際の Cloud Shell からのインポート試験は未実施です。
 
 ## 3. 内容と確認 SQL
 
