@@ -10,6 +10,7 @@
 | [SemiDocAI4SPS](./SemiDocAI4SPS/) | SharePoint Online ドキュメントの自動テキスト化 + RAG 質問応答システム | Python, Azure Functions |
 | [FabricGraph](./FabricGraph/) | Microsoft Fabric Graph model で AdventureWorks データのグラフ分析 | Python, PowerShell, GQL |
 | [Private ConToFabricWorkspace](./Private%20ConToFabricWorkspace/) | Fabric 閉域ネットワーク環境で OPDG 経由の SQL → Lakehouse パイプライン構築 | PowerShell, ARM, Fabric REST API |
+| [SalesLTWorkshop](./SalesLTWorkshop/) | Azure SQL → Fabric ミラーリング Workshop 用 BACPAC・ダウンロード／インポート手順 | Azure SQL Database, Microsoft Fabric, SalesLT |
 
 ---
 
