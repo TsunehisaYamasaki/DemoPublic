@@ -81,28 +81,42 @@ DB の作成権限・認証・ネットワーク到達性が必要で、Azure �
 
 ### 代替手順：Cloud Shell の Bash から SqlPackage と Entra アクセストークンでインポートする
 
-SSMS を利用できない場合の代替です。[参照元の Cloud Shell 手順](https://github.com/Liminghao0922/hands-on-labs-fabric-with-foundry/blob/6a5744cc573f64b142198f77517e5305d56bf69d/day1-hands-on-fabric.md) の流れを、本 Workshop の BACPAC・命名規則に合わせて再構成しています。
+SSMS を利用できない場合の代替です。[参照元の Cloud Shell 手順](https://github.com/Liminghao0922/hands-on-labs-fabric-with-foundry/blob/6a5744cc573f64b142198f77517e5305d56bf69d/day1-hands-on-fabric.md) の流れを、本ページで配布する BACPAC 向けに再構成しています。
+特定の利用者・テナント・参加者番号・命名規則には依存せず、利用する環境の接続先を入力して実行します。
 
 **前提と注意**
 
 - Azure ポータルの Cloud Shell を **Bash** で開き、以下の1〜5を**同じセッション**で順番に実行します。エラーが出たら次へ進まないでください。
 - Azure の DB 作成権限と、SQL の Entra 管理者などインポートに必要な SQL 権限が必要です。Azure の IAM ロールだけでは SQL 内の権限は付きません。
 - Cloud Shell から SQL サーバーへの名前解決・TCP 1433 の到達性が必要です。通常の Cloud Shell が private endpoint に到達できるとは限りません。公開接続が禁止されている場合は、管理者と承認済みの VNet 接続 Cloud Shell 等を準備します。ポリシー解除・証明書検証の無効化は行いません。
-- 本例は**未使用名の新しい空 DB** を Standard S3（100 DTU）／最大10 GBで作成します。既存 DB への追加・マージではありません。**有料リソースを追加する操作**のため、先に主催者の承認と見積を確認してください。
+- 既存の Azure SQL 論理サーバーと、そのリソースグループを使用します。サーバー自体を新規作成する手順ではありません。
+- 本例は**未使用名の新しい空 DB** を Standard S3（100 DTU）／最大10 GBで作成します。既存 DB への追加・マージではありません。**有料リソースを追加する操作**のため、先に所属組織の承認と見積を確認してください。サービス階層・最大サイズは利用要件に合わせて見直します。
 
 #### 1. 自分の接続先を設定する
 
-`ty01`、SQL サーバー名、サブスクリプション ID を自分の値に変更します。
-既存の `ty01_sqldb_saleslt` を変更しないよう、DB 名には `_import` を付けます。
+以下を貼り付けると、4項目の入力を求められます。自分が利用権限を持つ接続先を指定してください。
+
+| 入力項目 | 指定する内容 |
+|---|---|
+| サブスクリプション ID | 対象の Azure サブスクリプション ID |
+| リソースグループ名 | SQL 論理サーバーが所属する既存リソースグループ |
+| SQL サーバー名 | 既存の論理サーバーの短い名前（`.database.windows.net` は付けない） |
+| 新しい DB 名 | そのサーバーで未使用の名前。既存の業務 DB 名は指定しない |
 
 ```bash
 set -euo pipefail
-prefix="ty01"
-resourceGroup="${prefix}_rg_saleslt"
-server="ty01-sql-saleslt-261207b"
-database="${prefix}_sqldb_saleslt_import"
+read -r -p "サブスクリプション ID: " subscriptionId
+read -r -p "既存リソースグループ名: " resourceGroup
+read -r -p "既存 SQL サーバー名（短い名前）: " server
+read -r -p "新しく作成する未使用の DB 名: " database
+for variable in subscriptionId resourceGroup server database; do
+  if [ -z "${!variable}" ]; then
+    printf '入力が空です: %s\n' "$variable" >&2
+    exit 1
+  fi
+done
 
-az account set --subscription "<対象サブスクリプションID>"
+az account set --subscription "$subscriptionId"
 az account show --query "{tenant:tenantId,user:user.name}" --output json
 az sql server show \
   --resource-group "$resourceGroup" --name "$server" \
@@ -209,9 +223,9 @@ Azure CLI または SqlPackage が失敗した場合はエラー終了し、正�
 トークン期限切れの場合は状態を確認し、再取得が必要です。
 
 正常終了後、自分の DB に接続し、次節の SQL で10表・計4,276行を照合します。
-インポート途中で失敗した DB にそのまま再実行せず、主催者と状態を確認して新しい空 DB を準備してください。
-**後続の Fabric 接続の DB 名は、実際に作った `ty01_sqldb_saleslt_import` などへ読み替えます。**
-Fabric のミラー項目名は自分の `P_02_mirror_saleslt` を使用します。
+インポート途中で失敗した DB にそのまま再実行せず、管理者と状態を確認して新しい空 DB を準備してください。
+**後続の Fabric 接続の DB 名には、手順1で `database` に設定して実際に作成した名前を指定します。**
+Fabric のミラー項目名は、利用する環境の命名規則に従って別途指定します。
 
 この代替手順はコマンドの構文・エラー分岐を検証した手順であり、実際の Cloud Shell からの DB 作成・インポート試験は未実施です。
 
