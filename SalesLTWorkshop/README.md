@@ -256,6 +256,29 @@ FROM dbo.product_catalog;
 
 > この CSV は、SQL の接続準備待ちでもカタログ操作を学べる別ルートの補助データです。BACPAC の代替ではなく、CSV の読み込み成功を Azure SQL へのインポート／Fabric ミラーリングの成功とは扱いません。`ListPrice` は定価であり実売上ではありません。
 
+## 5. 演習用データ辞書 Notebook のダウンロード
+
+**[SalesLT_Terms_Lab.ipynb をダウンロード](https://raw.githubusercontent.com/TsunehisaYamasaki/DemoPublic/main/SalesLTWorkshop/SalesLT_Terms_Lab.ipynb)**
+
+リンク先で JSON がブラウザーに表示される場合は、拡張子を `.ipynb` のまま保存します。GitHub の HTML 閲覧ページを保存しないでください。
+
+この Notebook は、第4章の `dbo.product_catalog` の6列について、日本語の定義と利用上の注意をまとめた演習用データ辞書です。**Markdown セル1つだけで構成され、Spark コードの実行は不要**です。
+
+- 対象の用語：`ProductID`, `Name`, `ProductNumber`, `StandardCost`, `ListPrice`, `ProductCategoryID`
+- ファイルサイズ：2,290 バイト
+- SHA256：`739d30a19a49dea019102b4c0d7a4d092b4e433f911e9a9faf961f7ed33a57ff`（[SHA256SUMS](./SHA256SUMS) にも掲載）
+- 配布版を固定する場合は、ダウンロード URL の `main` を当該コミットの完全な SHA に置き換えます。
+
+**Fabric へのインポート**
+
+1. CSV を取り込んだ自分のワークスペースで「インポート」→「ノートブック」→「コンピューターから」を選択します。
+2. Upload から、ダウンロードした `SalesLT_Terms_Lab.ipynb` を選択します。
+3. インポート後、ワークスペース一覧のアイテムの「…」→「名前の変更」で、利用する環境の命名規則に合わせます。Workshop の例は `P_04_notebook_saleslt_terms`（P は個人識別子）です。
+4. Notebook を開き、Markdown セルの鉛筆から編集します。冒頭の「対象：」にある `lh_saleslt_catalog_lab` を**自分の Lakehouse 名**に変更し、保存します。後半の `dbo.product_catalog` と列名は共通のままです。
+5. 6用語の定義を表示して確認します。「すべて実行」などで Spark セッションを起動する必要はありません。OneLake カタログでは Notebook 名で検索し、開いて本文を参照します。
+
+> 正式な Purview Glossary ではなく、Notebook による用語共有の近似例です。用語 ID・階層・承認／公開フロー・用語と資産の正式な関連付けは提供しません。本文の各用語が独立したカタログ項目として検索できることも保証しません。
+
 ## 注意事項
 
 - 元の AdventureWorksLT から、ユーザー定義型・XML 型を組み込み型へ変換し、3つの計算列を通常列へ変換しています。元サンプルと完全に同じスキーマではありません。
